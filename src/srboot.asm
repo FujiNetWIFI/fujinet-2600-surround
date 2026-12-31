@@ -193,6 +193,7 @@ BF1:    jsr     DFRAME
 BALONE: jsr     BBLANK
 BSTOCK: jsr     BZERO
         jsr     BREST
+        sta     WSYNC           ; BHAND, longer to here, needs none
         jsr     BVSYNC
         lda     #$28
         sta     TIM64T

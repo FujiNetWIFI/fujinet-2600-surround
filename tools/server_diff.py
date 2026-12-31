@@ -71,6 +71,7 @@ def session(cmd):
     time.sleep(0.2)
     guest = Console("guest_2")      # lower case and junk: the relay cleans it
     T = 0.0667
+    time.sleep(0.3)                              # both HELLOs read, and paired
     guest.s.sendall(frame(0x08, [5, 1]))         # not the guest's to pick
     host.s.sendall(frame(0x08, [1, 0]))          # nor is this a game for two
     host.s.sendall(frame(0x08, [2, 0]))
@@ -162,6 +163,9 @@ def main():
         bad += 1
         print("no SYNC reached the host")
     h = res["python"][0][1]
+    if "CTL 6:02" not in res["python"][1][1]:
+        bad += 1
+        print("the guest never saw the host's first choice")
     print("host saw %d distinct records, guest %d; controls %s" % (
         len(h), len(res["python"][1][1]),
         [x for x in res["python"][1][1] if x.startswith("CTL")]))

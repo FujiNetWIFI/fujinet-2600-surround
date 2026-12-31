@@ -7,11 +7,15 @@ static int mode_stock(int draws)
     int snaps[32], ns = parse_list(getenv("SNAP"), snaps, 32, 10), sn = 0;
     int bank = getenv("BANK") ? atoi(getenv("BANK")) : -1;
     for (int i = 0; i < 40; i++) if (!next_draw(ram, bank)) return 1;
+    for (int i = 0; i < eng_nodd; i++) printf("COLD %d lines at frame %d\n", eng_odd[i][1], eng_odd[i][0]);
     for (int g = 1; g < game; g++) {
         switches(1, 0); for (int i = 0; i < 4; i++) next_draw(ram, bank);
         switches(0, 0); for (int i = 0; i < 4; i++) next_draw(ram, bank);
     }
     printf("game %d: F9 %02X F1 %02X\n", game, R(0xF9), R(0xF1));
+    /* what the computer's moves start from: the frames since power-on, and the
+     * three cells it weighs directions in, still as power-on left them */
+    if (getenv("SAMEFD")) { eng_poke(0xFD, envi("SAMEFD", 0)); for (int a = 0xE9; a < 0xEC; a++) eng_poke(a, 0); }
     memset(eng_hist, 0, sizeof eng_hist); eng_nodd = 0; eng_frames = 0;
     for (int n = 0; n < draws; n++) {
         int st, fr;
@@ -80,11 +84,13 @@ static int mode_solo(int draws)
  *   CORRUPT=n:a:v   set a cell before draw n (a desync on purpose)
  *   QUITAT=n        vanish at draw n             KEYS=f:what,..  at screen
  *   REMATCH=1       RESET 100 draws after a game is won     frame f: fire reset
+ *   TOPSPEED=1      every round at the top speed almost from its start (both
+ *                   consoles must be given it: the same change on the same draw)
  *   TOTEN=n         at draw n make the left score 9, so a game ends soon */
 static int mode_play(int frames)
 {
     uint8_t ram[128]; int role = envi("ROLE", 0), want = envi("GAME", 1) - 1, noise = envi("NOISE", 4);
-    int quitat = envi("QUITAT", -1), rematch = envi("REMATCH", 0), toten = envi("TOTEN", -1);
+    int quitat = envi("QUITAT", -1), rematch = envi("REMATCH", 0), toten = envi("TOTEN", -1), topspeed = envi("TOPSPEED", 0);
     FILE *ro = getenv("RAMOUT") ? fopen(getenv("RAMOUT"), "wb") : NULL;
     /* CARTLAG=us: a real cartridge answers milliseconds after the commit, the
      * emulated one at once: until then bank 2's compare sees the other parity. */
@@ -141,6 +147,7 @@ static int mode_play(int frames)
         n++;
         if (n == cf) { eng_poke(ca, cv); R(ca) = (uint8_t)cv; printf("CORRUPT $%02X at draw %d\n", ca, n); }
         if (n == toten) { eng_poke(0xF6, 9); R(0xF6) = 9; }
+        if (topspeed && n > 60 && R(0xF8) == 0xFF && (R(0xEC) & 15) > 3) { int v = (R(0xEC) & 0xF0) | 3; eng_poke(0xEC, v); R(0xEC) = v; }
         if (n == quitat) { printf("QUIT at draw %d\n", n); return 0; }
         emit(ro, n, ram);
         if (lepoch >= 0 && (R(0xF1) & 2) != lepoch) { repairs++; printf("REPAIRED by draw %d\n", n); }
