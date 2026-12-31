@@ -2,7 +2,7 @@
 
 ## 1. The design
 
-It is Basketball's (`../fujinet-2600-basketball/PORTING.md`): **the relay is the
+It is Basketball's ([its notes](https://github.com/FujiNetWIFI/fujinet-2600-basketball/blob/main/PORTING.md)): **the relay is the
 metronome**. Every tick (4 frames) it sends both consoles the same 2-byte
 record; a console waits only for its own downlink, and a late player's last
 input holds. What differs, and why:

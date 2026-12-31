@@ -6,7 +6,7 @@ inputs: both consoles run the same game from the same stream of inputs.
 
 ## Playing
 
-- Boot `surround.bin`. The cartridge connects, says **WAITING FOR AN
+- Pick **Surround** in the FujiNet Lobby, or boot `Surround.bin`. The cartridge connects, says **WAITING FOR AN
   OPPONENT**, and pairs you with the next player who arrives.
 - Whoever waited is the **host** and plays on the left. The host picks the
   game: **SELECT** (or the stick) steps through 1, 3 and 5-12, **FIRE** starts
