@@ -3,10 +3,7 @@
 # Laid out like Combat's and Dodge 'Em's beside it (/srv/atari2600, tschak).
 #
 #   make -C server/c strict
-#   sudo install -m 755 -o tschak -g tschak server/c/sr-relay /srv/atari2600/
-#   sudo install -m 644 server/sr-relay.service /etc/systemd/system/
-#   sudo systemctl daemon-reload && sudo systemctl enable --now sr-relay
-#   sudo ufw allow 9608/tcp
+#   sudo sh server/install.sh
 #
 # The pacing (--d0, --dmin, --dmax, --lower-after) is the relay's alone: the
 # ROM never sees D, so it can be tuned here without a new cartridge image.
