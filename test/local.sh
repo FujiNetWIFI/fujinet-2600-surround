@@ -5,9 +5,8 @@
 # picture, on every draw after the first three (they still show what the RAM
 # held at power-on). Not compared: the cells of tools/ramcmp.py, which stock
 # never sets, only counts in or uses for addresses ($1xxx here, $Fxxx there).
-# $E9-$EB and $FD, left by power-on, seed the computer's moves in games 2 and 4:
-# both runs are given the same, and compared from after the first of its moves,
-# which it had chosen before that.
+# What power-on leaves in RAM seeds the computer's moves in games 2 and 4: both
+# runs are given the same (SAMEFD).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 O=${1:-build/scr/local}; mkdir -p "$O"; export SDL_VIDEODRIVER=dummy
@@ -24,7 +23,7 @@ rc = 0
 for g in range(1, 15):
     a, b = (load("%s/g%d/%s.ram" % (sys.argv[1], g, x)) for x in "ab")
     n = len(a)
-    bad = sum(a[k][1] != b[k][1] or any(a[k][0][c - 128] != b[k][0][c - 128] for c in CELLS) for k in range(20 if g in (2, 4) else 3, n))
+    bad = sum(a[k][1] != b[k][1] or any(a[k][0][c - 128] != b[k][0][c - 128] for c in CELLS) for k in range(3, n))
     ok = n == len(b) and n >= 3000 and not bad
     rc |= not ok
     print("%s local game %d: %d draws, %d differ from stock" % ("PASS" if ok else "FAIL", g, n, bad))

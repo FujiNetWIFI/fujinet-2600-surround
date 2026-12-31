@@ -13,9 +13,13 @@ static int mode_stock(int draws)
         switches(0, 0); for (int i = 0; i < 4; i++) next_draw(ram, bank);
     }
     printf("game %d: F9 %02X F1 %02X\n", game, R(0xF9), R(0xF1));
-    /* what the computer's moves start from: the frames since power-on, and the
-     * three cells it weighs directions in, still as power-on left them */
-    if (getenv("SAMEFD")) { eng_poke(0xFD, envi("SAMEFD", 0)); for (int a = 0xE9; a < 0xEC; a++) eng_poke(a, 0); }
+    /* what the computer's first moves come from: the frames since power-on, and
+     * RAM as power-on left it: the board, and the cells it weighs directions in */
+    if (getenv("SAMEFD")) {
+        for (int a = 0x80; a < 0xE4; a++) eng_poke(a, 0);
+        for (int a = 0xE9; a < 0xEC; a++) eng_poke(a, 0);
+        eng_poke(0xF2, 0x80); eng_poke(0xF3, 0x40); eng_poke(0xFD, envi("SAMEFD", 0));
+    }
     memset(eng_hist, 0, sizeof eng_hist); eng_nodd = 0; eng_frames = 0;
     for (int n = 0; n < draws; n++) {
         int st, fr;
@@ -45,7 +49,7 @@ enum { FLG = 0xE9, NB = 0xEA, STK = 0xEB, HASH = 0xF4, TCNT = 0xF5, NREC = 0xF9,
 static int mode_solo(int draws)
 {
     static const int f1[12] = { 0xA0,0xB0,0xE0,0xF0,0xA1,0xE1,0xE5,0xA8,0xE8,0xA9,0xE9,0xED };
-    uint8_t ram[128]; int game = envi("GAME", 1), noise = envi("NOISE", 4), stallp = envi("STALLP", 0), n = -1, recs = 0, stalls = 0, over = 0, crashes = 0, lastfb = 0, fast = 0, resets = 0;
+    uint8_t ram[128]; int game = envi("GAME", 1), noise = envi("NOISE", 4), stallp = envi("STALLP", 0), n = -1, recs = 0, stalls = 0, over = 0, crashes = 0, lastfb = 0, fast = 0, resets = 0, row = 0, longest = 0;
     FILE *ro = getenv("RAMOUT") ? fopen(getenv("RAMOUT"), "wb") : NULL, *io = getenv("INOUT") ? fopen(getenv("INOUT"), "wb") : NULL;
     int snaps[32], ns = parse_list(getenv("SNAP"), snaps, 32, 10), sn = 0;
     if (!next_draw(ram, 1)) return 1;
@@ -63,8 +67,10 @@ static int mode_solo(int draws)
             if ((R(0xFB) & 0xC0) && !lastfb) crashes++;
             lastfb = R(0xFB) & 0xC0;
             if ((R(0xEC) & 15) == 3) fast++;
-        } else stalls++;
-        if (!(R(NB) & NB_NV) && (int)(srnd() % 1000) >= stallp) {
+            row = 0;
+        } else { stalls++; if (++row > longest) longest = row; if (row == 255) printf("255 stalls in a row after draw %d: the ROM gives the match up\n", n); }
+        /* never so long that the ROM gives the match up, at 255 */
+        if (!(R(NB) & NB_NV) && ((int)(srnd() % 1000) >= stallp || row > 200)) {
             int a = bot(ram, 0, noise, rnd), b = bot(ram, 1, noise, rnd), rst = recs == 0;
             if (R(0xF8) == 0x0F && ++over > 30) { over = 0; rst = 1; resets++; }
             eng_poke(NREC, (R(NREC) & 15) | (a & 16) << 3 | (b & 16) << 2 | (rst ? 0 : 0x20) | 0x10);
@@ -74,7 +80,7 @@ static int mode_solo(int draws)
         }
         if (!next_draw(ram, 1)) { printf("TIMEOUT at draw %d\n", n); return 1; }
     }
-    printf("SOLO game %d: %d records, %d draws, %d stalls, %d crashes, %d rematches, %d draws at top speed\n", game, recs, n, stalls, crashes, resets, fast);
+    printf("SOLO game %d: %d records, %d draws, %d stalls, %d crashes, %d rematches, %d draws at top speed, longest stall %d\n", game, recs, n, stalls, crashes, resets, fast, longest);
     return 0;
 }
 /* ---- play: one console of a live match, its FujiNet in-process and in real
@@ -84,6 +90,7 @@ static int mode_solo(int draws)
  *   CORRUPT=n:a:v   set a cell before draw n (a desync on purpose)
  *   QUITAT=n        vanish at draw n             KEYS=f:what,..  at screen
  *   REMATCH=1       RESET 100 draws after a game is won     frame f: fire reset
+ *   HOLD=n          the bot holds a stick at least that many draws (5)
  *   TOPSPEED=1      every round at the top speed almost from its start (both
  *                   consoles must be given it: the same change on the same draw)
  *   TOTEN=n         at draw n make the left score 9, so a game ends soon */
@@ -167,7 +174,7 @@ static int mode_play(int frames)
         /* a stick held for less than a tick may never be seen, and would spoil the
          * pairing above: no hand is that quick either */
         static int in = 0x1F, held = 0;
-        if (++held >= 5) { int v = bot(ram, role, noise, rnd); if (v != in) held = 0; in = v; }
+        if (++held >= envi("HOLD", 5)) { int v = bot(ram, role, noise, rnd); if (v != in) held = 0; in = v; }
         if (in != pin) { eng_joy(0, in); if ((in & 15) != (pin & 15) && qn < 64) { int k = (qh + qn++) & 63; q[k].v = in & 15; q[k].f = f; } pin = in; }
         if (R(0xF8) == 0x0F) {
             if (!over++) { wins++; printf("GAME OVER %02X-%02X at draw %d\n", R(0xF6), R(0xF7), n); }

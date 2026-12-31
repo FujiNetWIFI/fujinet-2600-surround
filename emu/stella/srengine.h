@@ -61,7 +61,11 @@ static int eng_run(const int *bp, int nbp)
                 struct timespec t;
                 clock_gettime(CLOCK_MONOTONIC, &t);
                 long long d = (next.tv_sec - t.tv_sec) * 1000000000LL + next.tv_nsec - t.tv_nsec;
-                if (d > 0 && d < 100000000LL) clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL); else next = t;
+                /* a late frame is made up for, as a console's own clock would: dropping
+                 * the time instead ran both consoles slow on a busy host, and the relay's
+                 * records piled up in front of them */
+                if (d > 0 && d < 100000000LL) clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+                else if (d > 0 || d < -500000000LL) next = t;
                 next.tv_nsec += eng_pace * 1000L;
                 if (next.tv_nsec >= 1000000000L) { next.tv_nsec -= 1000000000L; next.tv_sec++; }
             }

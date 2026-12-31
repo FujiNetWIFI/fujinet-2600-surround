@@ -4,8 +4,8 @@
 # wait, RESET plays alone), alone (RESET while waiting), noname (a FujiNet with
 # no username), late (the opponent comes 12 s after), nonet (no relay there),
 # sit (a host that never starts: the relay does). About 40 s.
-# The 496-line frame in
-# local play is stock's own, at every power-on (srprobe's COLD line).
+# The 496-line frame in local play is stock's own, at every power-on (srprobe's
+# COLD line).
 set -u
 cd "$(dirname "$0")/.."
 O=$(realpath -m "$1"); mkdir -p "$O"

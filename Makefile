@@ -1,7 +1,7 @@
 # Networked Surround for the FujiNet 2600 cartridge.
 #
 #   make                 the client, build/surround.bin
-#   make ladder          every gate, about five minutes in all
+#   make ladder          every gate, about six minutes in all
 #
 # The gates run the Go 2600 desktop's Stella core (emu/stella/srprobe), one
 # instruction at a time, so every frame is seen. Never MAME (its TIA mis-draws
