@@ -21,16 +21,21 @@ def cell(ram, a):
     return v & 0x0F if a == 0xF9 else v & 0xFD if a == 0xF1 else v
 
 
-a, b = load(sys.argv[1])[2:], load(sys.argv[2])[1:]
-n, bad, pics, first = min(len(a), len(b)), 0, 0, None
-for k in range(n):
-    d = [c for c in CELLS if cell(a[k][0], c) != cell(b[k][0], c)]
-    if d:
-        bad += 1
-        first = first or "draw %d: %s" % (k, " ".join("$%02X %02X/%02X" % (c, a[k][0][c - 128], b[k][0][c - 128]) for c in d[:6]))
-    if k > 2 and a[k][1] != b[k][1]:
-        pics += 1
-        first = first or "draw %d, the picture" % k
-print("%s: %d draws, RAM differs in %d, the picture in %d%s"
-      % ("PASS" if n > 100 and not bad and not pics else "FAIL", n, bad, pics, "; first at " + first if first else ""))
-sys.exit(bool(bad or pics or n <= 100))
+def main():
+    a, b = load(sys.argv[1])[2:], load(sys.argv[2])[1:]
+    n, bad, pics, first = min(len(a), len(b)), 0, 0, None
+    for k in range(n):
+        d = [c for c in CELLS if cell(a[k][0], c) != cell(b[k][0], c)]
+        if d:
+            bad += 1
+            first = first or "draw %d: %s" % (k, " ".join("$%02X %02X/%02X" % (c, a[k][0][c - 128], b[k][0][c - 128]) for c in d[:6]))
+        if k > 2 and a[k][1] != b[k][1]:
+            pics += 1
+            first = first or "draw %d, the picture" % k
+    print("%s: %d draws, RAM differs in %d, the picture in %d%s"
+          % ("PASS" if n > 100 and not bad and not pics else "FAIL", n, bad, pics, "; first at " + first if first else ""))
+    sys.exit(bool(bad or pics or n <= 100))
+
+
+if __name__ == "__main__":
+    main()

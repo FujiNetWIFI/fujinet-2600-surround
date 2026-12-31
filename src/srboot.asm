@@ -42,6 +42,15 @@ BLEAVE: ldx     #$FF
         IF      SRSOLO
         jmp     BCOLD
         ELSE
+; On the picture's last line. A blank frame, whose end the screen after it is
+; laid out in: 262 lines, from the VSYNC to where DFRAME's first WSYNC lands.
+        sta     WSYNC           ; the game's VSYNC is five lines and this one
+        sta     WSYNC           ;   three: 262 from the end of one to the next
+        jsr     BVSYNC
+        lda     #252
+        jsr     BR1
+        lda     #54
+        sta     TIM64T
         jmp     BENDED
         ENDIF
 

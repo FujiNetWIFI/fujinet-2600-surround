@@ -44,6 +44,7 @@ enum { WC_LEFT = 1, WC_SYNC, WC_SC0, WC_SC1, WC_GO, WC_PICK };
 #define MAX_CONN_PER_IP 8
 #define HELLO_TIMEOUT   60.0
 #define SNAP_TIMEOUT    5.0
+#define SILENCE         6.0
 #define GRACE           2.0
 #define STATS_INTERVAL  60.0
 #define QMAX            8
@@ -57,7 +58,7 @@ static struct {
     const char *lobby_url, *lobby_serverurl, *lobby_client_url, *game_name,
                *server_name, *region;
 } A = {
-    "0.0.0.0", 9608, 2, 1, 8, 0, 31, 30.0, 240.0, 0.5, 60.0, "",
+    "0.0.0.0", 9608, 2, 2, 8, 0, 31, 30.0, 240.0, 0.5, 60.0, "",
     "TCP://fujinet.online:9608/",
     "tnfs://apps.irata.online/ATARI-2600/FUJINET/Surround.bin",
     "Surround", "Surround Netplay", "us",
@@ -114,6 +115,7 @@ typedef struct {
     int ckey[CRCMAX], cval[CRCMAX], cn;   /* insertion order, oldest first */
     int lap, last_stamp;
     int stalls, backlog;
+    double heard;
 } side_t;
 
 typedef struct match {
@@ -283,6 +285,7 @@ static void m_on_pick(match *m, int side, const uint8_t *p, size_t n, double now
 static void m_begin(match *m, double now)
 {
     m->started = 1;
+    m->s[0].heard = m->s[1].heard = now;
     m_emit(m, 1);
     for (int i = 0; i < m->d - 1; i++) m_emit(m, 0);
     m->next_emit = now + TICK;
@@ -290,6 +293,7 @@ static void m_begin(match *m, double now)
 }
 
 static void end_match(match *m, const char *why);
+static void cdrop(client *c);
 
 static void m_pace(match *m, double now)
 {
@@ -320,6 +324,12 @@ static void m_tick(match *m, double now)
         if (now >= m->next_emit) (m->picking ? m_go : m_begin)(m, now);
         return;
     }
+    for (int i = 0; i < 2; i++)
+        if (now - m->s[i].heard > SILENCE) {
+            LOG("%s: nothing for %.0f s", m->s[i].c->name, SILENCE);
+            cdrop(m->s[i].c);           /* ends the match, and frees it */
+            return;
+        }
     while (now >= m->next_emit) {
         m_emit(m, 0);
         m->next_emit += TICK;
@@ -407,6 +417,7 @@ static void m_on_input(match *m, int side, const uint8_t *p, size_t n, double no
     if (n < 4) return;
     int stamp = p[0] & 0x3F, wire = p[1], crc = p[2], status = p[3];
     side_t *s = &m->s[side];
+    s->heard = now;
     int epoch = wire >> 1 & 1;
     s->backlog = status & 0x07;
     wire |= 0x40 | EPOCH;
@@ -439,6 +450,7 @@ static void m_on_snap(match *m, int side, const uint8_t *p, size_t n, double now
     for (int i = 0; i < 2; i++) {
         m->s[i].cn = m->s[i].lap = 0;
         m->s[i].last_stamp = -1;
+        m->s[i].heard = now;
     }
     for (int i = 0; i < m->d; i++) m_emit(m, 0);
     m->next_emit = now + TICK;
@@ -624,7 +636,7 @@ static void on_term(int sig)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: sr-relay [--host H] [--port 9608] [--d0 2] [--dmin 1] [--dmax 8]\n"
+    fprintf(stderr, "usage: sr-relay [--host H] [--port 9608] [--d0 2] [--dmin 2] [--dmax 8]\n"
                     "       [--lower-after 30] [--lower-max 240] [--start-delay 0.5] [--pick-timeout 60] [--no-repair]\n"
                     "       [--lobby-url http://...] [--lobby-appkey 31] [--lobby-serverurl U]\n"
                     "       [--lobby-client-url U] [--game-name N] [--server-name N] [--region R]\n");

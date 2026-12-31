@@ -14,7 +14,9 @@ on exactly those inputs. Determinism is that both read the same stream.
   * What a console waits on is only its OWN downlink. The relay keeps D records
     in flight as a jitter buffer: one more the moment a console reports a
     stall, one fewer after a quiet run, whose length doubles whenever lowering
-    D cost a stall. A round trip never stalls anybody; it is input delay.
+    D cost a stall. It never goes below two: with one in
+    flight a console has a single tick to fetch the next, and every link tried,
+    a LAN's too, soon missed one (tools/sr_sim.py --dmin 1). A round trip never stalls anybody; it is input delay.
 
     frame := len(1) type(1) payload(len-1)     (console -> relay, always)
 
@@ -48,7 +50,10 @@ epoch is how those are told from the new ones.
 INPUT's status byte: bits 0-2 records the console knows are waiting for it, bit
 5 it stalled since its last INPUT.
 
-Usage: sr_relay_server.py [--port 9608] [--dmin 1] [--dmax 8] [--d0 2]
+A console that has said nothing for six seconds is gone, whatever its socket
+says, and the other is told.
+
+Usage: sr_relay_server.py [--port 9608] [--dmin 2] [--dmax 8] [--d0 2]
        [--lobby-url ...]
 """
 
@@ -84,6 +89,7 @@ MAX_CLIENTS = 64
 MAX_CONNECTIONS_PER_IP = 8
 HELLO_TIMEOUT = 60.0
 SNAP_TIMEOUT = 5.0
+SILENCE = 6.0                       # a console says something twice a second
 GRACE = 2.0                 # seconds after a start or a repair
 STATS_INTERVAL = 60.0
 NAME_OK = set(string.ascii_uppercase + string.digits)
@@ -135,6 +141,7 @@ class Side:
         self.held = IDLE                    # the latest input in a record
         self.last_sent = IDLE               # the latest input received
         self.crc = {}                       # absolute stamp -> checksum
+        self.heard = 0.0                    # when it last said anything
         self.lap = 0
         self.last_stamp = None
         self.stalls = 0
@@ -202,6 +209,8 @@ class Match:
 
     def begin(self, now):
         self.started = True
+        for s in self.sides:
+            s.heard = now
         self.emit(force_reset=True)
         for _ in range(self.d - 1):
             self.emit()
@@ -240,6 +249,11 @@ class Match:
             if now >= self.next_emit:
                 (self.go if self.picking else self.begin)(now)
             return
+        for s in self.sides:
+            if now - s.heard > SILENCE:     # switched off, or its link is dead
+                log("%s: nothing for %.0f s", s.c.name, SILENCE)
+                self.srv.drop(s.c)
+                return
         while now >= self.next_emit:
             self.emit()
             self.next_emit += TICK
@@ -286,6 +300,7 @@ class Match:
             return
         stamp, wire, crc, status = p[0] & 0x3F, p[1], p[2], p[3]
         s = self.sides[side]
+        s.heard = now
         s.backlog = status & 0x07
         epoch = wire >> 1 & 1
         wire |= 0x40 | EPOCH
@@ -339,6 +354,7 @@ class Match:
         self.repair = None
         self.epoch ^= 1
         for s in self.sides:
+            s.heard = now
             s.crc.clear()
             s.lap, s.last_stamp = 0, None
         # Both froze at the same record and the buffer drained while they did:
@@ -594,7 +610,7 @@ def parse_args(argv=None):
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=9608)
     ap.add_argument("--d0", type=int, default=2, help="records in flight at the start")
-    ap.add_argument("--dmin", type=int, default=1)
+    ap.add_argument("--dmin", type=int, default=2)
     ap.add_argument("--dmax", type=int, default=8)
     ap.add_argument("--lower-after", type=float, default=30.0,
                     help="seconds with no stall before D comes down by one")

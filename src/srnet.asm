@@ -220,6 +220,7 @@ BDSTL:  lda     FLG
         jmp     NOSX
 BDGONE: lda     #SE_LOST
 LEAVE:  sta     SERR
+        jsr     OSWAIT          ; bank 0 starts a frame there
         jmp     TOBOOTL
 
 ; A control record. It is used up and the boundary is not: a stall, unless it
